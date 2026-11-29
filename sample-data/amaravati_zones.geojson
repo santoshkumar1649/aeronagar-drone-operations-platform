@@ -1,0 +1,144 @@
+{
+  "type": "FeatureCollection",
+  "name": "Amaravati_Development_Zones",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "zone_id": "Z-GOV-01",
+        "name": "Government Complex & Secretariat",
+        "sector": "Administrative Core",
+        "priority": "Critical",
+        "area_sqkm": 4.85,
+        "center_lat": 16.5165,
+        "center_lng": 80.5165,
+        "active_projects": 4
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [80.506, 16.525],
+          [80.527, 16.525],
+          [80.527, 16.508],
+          [80.506, 16.508],
+          [80.506, 16.525]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "zone_id": "Z-SAR-02",
+        "name": "Seed Access Road Corridor",
+        "sector": "Transport & Arterial",
+        "priority": "High",
+        "area_sqkm": 6.4,
+        "center_lat": 16.498,
+        "center_lng": 80.528,
+        "active_projects": 3
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [80.515, 16.506],
+          [80.545, 16.506],
+          [80.545, 16.489],
+          [80.515, 16.489],
+          [80.515, 16.506]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "zone_id": "Z-KRF-03",
+        "name": "Krishna Riverfront & Flood Embankment",
+        "sector": "Hydrology & Resilience",
+        "priority": "Critical",
+        "area_sqkm": 5.9,
+        "center_lat": 16.544,
+        "center_lng": 80.518,
+        "active_projects": 2
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [80.495, 16.554],
+          [80.542, 16.554],
+          [80.542, 16.535],
+          [80.495, 16.535],
+          [80.495, 16.554]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "zone_id": "Z-RAY-04",
+        "name": "Rayapudi Smart Utility Hub",
+        "sector": "Energy & Utilities",
+        "priority": "High",
+        "area_sqkm": 3.7,
+        "center_lat": 16.531,
+        "center_lng": 80.491,
+        "active_projects": 3
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [80.479, 16.539],
+          [80.503, 16.539],
+          [80.503, 16.522],
+          [80.479, 16.522],
+          [80.479, 16.539]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "zone_id": "Z-MAN-05",
+        "name": "Mandadam Urban Housing Enclave",
+        "sector": "Residential & Civic",
+        "priority": "Medium",
+        "area_sqkm": 4.2,
+        "center_lat": 16.527,
+        "center_lng": 80.543,
+        "active_projects": 2
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [80.531, 16.535],
+          [80.556, 16.535],
+          [80.556, 16.518],
+          [80.531, 16.518],
+          [80.531, 16.535]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "zone_id": "Z-NEL-06",
+        "name": "Nelapadu Judicial & Civic District",
+        "sector": "Institutional",
+        "priority": "High",
+        "area_sqkm": 3.5,
+        "center_lat": 16.506,
+        "center_lng": 80.489,
+        "active_projects": 2
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [80.477, 16.515],
+          [80.502, 16.515],
+          [80.502, 16.497],
+          [80.477, 16.497],
+          [80.477, 16.515]
+        ]]
+      }
+    }
+  ]
+}

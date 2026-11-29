@@ -1,0 +1,84 @@
+"""Pydantic request and response schemas for AeroNagar API."""
+
+from typing import Literal
+from pydantic import BaseModel, Field
+
+
+DroneStatus = Literal["ACTIVE", "READY", "CHARGING", "MAINTENANCE"]
+MissionStatus = Literal["PLANNED", "IN_PROGRESS", "COMPLETED", "ABORTED"]
+SeverityLevel = Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+
+
+class Waypoint(BaseModel):
+    lat: float = Field(..., ge=-90, le=90)
+    lng: float = Field(..., ge=-180, le=180)
+
+
+class DroneCreate(BaseModel):
+    drone_code: str = Field(..., min_length=3, max_length=32)
+    name: str = Field(..., min_length=2, max_length=100)
+    model: str = Field(..., min_length=2, max_length=100)
+    payload: str = Field(..., min_length=2, max_length=120)
+    status: DroneStatus = "READY"
+    battery_pct: int = Field(100, ge=0, le=100)
+    flight_hours: float = Field(0.0, ge=0.0)
+    max_wind_mps: float = Field(12.0, ge=1.0, le=35.0)
+    assigned_zone: str = Field(..., min_length=2, max_length=32)
+    latitude: float = Field(16.5131, ge=-90, le=90)
+    longitude: float = Field(80.5165, ge=-180, le=180)
+    altitude_m: float = Field(0.0, ge=0.0, le=500.0)
+    last_maintenance: str = "2026-11-29"
+
+
+class DroneUpdate(BaseModel):
+    status: DroneStatus | None = None
+    battery_pct: int | None = Field(None, ge=0, le=100)
+    assigned_zone: str | None = None
+    latitude: float | None = Field(None, ge=-90, le=90)
+    longitude: float | None = Field(None, ge=-180, le=180)
+    altitude_m: float | None = Field(None, ge=0.0, le=500.0)
+
+
+class MissionCreate(BaseModel):
+    title: str = Field(..., min_length=3, max_length=160)
+    mission_type: str = Field(..., min_length=3, max_length=60)
+    zone_id: str = Field(..., min_length=2, max_length=32)
+    drone_code: str = Field(..., min_length=3, max_length=32)
+    altitude_m: float = Field(75.0, ge=10.0, le=200.0)
+    speed_mps: float = Field(9.0, ge=1.0, le=25.0)
+    scheduled_at: str = "2026-11-30T09:00:00"
+    waypoints: list[Waypoint] = Field(..., min_length=2)
+
+
+class MissionStatusUpdate(BaseModel):
+    status: MissionStatus
+    progress_pct: int | None = Field(None, ge=0, le=100)
+
+
+class ConstructionSiteUpdate(BaseModel):
+    actual_pct: float = Field(..., ge=0.0, le=100.0)
+    status: Literal["ON_TRACK", "AHEAD", "AT_RISK", "DELAYED"]
+    notes: str = Field("", max_length=500)
+    last_survey_date: str | None = None
+
+
+class SafetyAlertCreate(BaseModel):
+    alert_type: str = Field(..., min_length=3, max_length=60)
+    severity: SeverityLevel
+    zone_id: str = Field(..., min_length=2, max_length=32)
+    drone_code: str | None = None
+    title: str = Field(..., min_length=3, max_length=160)
+    description: str = Field(..., min_length=3, max_length=600)
+    latitude: float = Field(16.5131, ge=-90, le=90)
+    longitude: float = Field(80.5165, ge=-180, le=180)
+
+
+class InspectionStatusUpdate(BaseModel):
+    status: Literal["OPEN", "ACKNOWLEDGED", "RESOLVED"]
+
+
+class GeofenceCheckRequest(BaseModel):
+    altitude_m: float = Field(75.0, ge=0.0, le=300.0)
+    waypoints: list[Waypoint] = Field(..., min_length=1)
+    wind_mps: float = Field(6.5, ge=0.0, le=35.0)
+    battery_pct: int = Field(85, ge=0, le=100)
