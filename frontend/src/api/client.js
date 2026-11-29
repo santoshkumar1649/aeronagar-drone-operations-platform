@@ -1,20 +1,23 @@
+import axios from "axios";
+
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api/v1";
+const http = axios.create({ baseURL: API_BASE });
 
 async function request(path, options = {}) {
-  const res = await fetch(`${API_BASE}${path}`, options);
-  const contentType = res.headers.get("content-type") || "";
-  const data = contentType.includes("application/json") ? await res.json() : await res.text();
-  if (!res.ok) {
+  try {
+    const response = await http.request({ url: path, ...options });
+    return response.data;
+  } catch (error) {
+    const data = error.response?.data;
     const detail = data?.detail;
     const message =
       typeof detail === "string"
         ? detail
-        : detail?.message || `Request failed with status ${res.status}`;
+        : detail?.message || error.message || "Request failed";
     const err = new Error(message);
     err.payload = data;
     throw err;
   }
-  return data;
 }
 
 export const api = {
@@ -23,35 +26,30 @@ export const api = {
   createDrone: (body) =>
     request("/drones", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      data: body,
     }),
   updateDrone: (code, body) =>
     request(`/drones/${code}`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      data: body,
     }),
   getMissions: () => request("/missions"),
   createMission: (body) =>
     request("/missions", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      data: body,
     }),
   updateMissionStatus: (code, status) =>
     request(`/missions/${code}/status`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
+      data: { status },
     }),
   getZones: () => request("/gis/zones"),
   getGeofences: () => request("/gis/geofences"),
   checkCorridor: (body) =>
     request("/gis/check-corridor", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      data: body,
     }),
   getInspections: () => request("/inspections"),
   getInspectionSamples: () => request("/inspections/samples"),
@@ -76,8 +74,7 @@ export const api = {
   updateConstructionSite: (code, body) =>
     request(`/construction/${code}`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      data: body,
     }),
   getSafetyAlerts: () => request("/safety/alerts"),
   createSafetyAlert: (body) =>

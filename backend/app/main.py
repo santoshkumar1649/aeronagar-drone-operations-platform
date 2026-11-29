@@ -7,7 +7,8 @@ from fastapi.staticfiles import StaticFiles
 
 from .config import CORS_ORIGINS, SAMPLE_DATA_DIR, UPLOAD_DIR, ensure_directories
 from .database import init_db
-from .routers import analytics, construction, drones, gis, inspections, missions, safety
+from .models import init_orm
+from .routers import analytics, construction, day1, drones, gis, inspections, missions, safety
 from .seed import seed_database
 from .services.ai_inspector import ensure_sample_aerial_images
 
@@ -18,6 +19,7 @@ async def lifespan(_app: FastAPI):
     ensure_directories()
     ensure_sample_aerial_images(SAMPLE_DATA_DIR / "sample_images")
     init_db()
+    init_orm()
     seed_database()
     yield
 
@@ -42,6 +44,7 @@ app.add_middleware(
 
 ensure_directories()
 app.mount("/media", StaticFiles(directory=str(UPLOAD_DIR)), name="media")
+app.include_router(day1.router)
 
 
 @app.get("/health", tags=["System"])

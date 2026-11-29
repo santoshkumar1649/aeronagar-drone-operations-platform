@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   Building2,
   Compass,
@@ -24,6 +25,8 @@ const NAV_ITEMS = [
 ];
 
 export default function App() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const initialTab = (() => {
     const param = new URLSearchParams(window.location.search).get("tab");
     return NAV_ITEMS.some((item) => item.id === param) ? param : "overview";
@@ -75,6 +78,16 @@ export default function App() {
     loadAll();
   }, [loadAll]);
 
+  useEffect(() => {
+    const routeTab = new URLSearchParams(location.search).get("tab");
+    if (NAV_ITEMS.some((item) => item.id === routeTab)) setTab(routeTab);
+  }, [location.search]);
+
+  const navigateToTab = (nextTab) => {
+    setTab(nextTab);
+    navigate(`/dashboard?tab=${nextTab}`);
+  };
+
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -96,7 +109,7 @@ export default function App() {
                 key={item.id}
                 type="button"
                 className={`nav-btn ${tab === item.id ? "active" : ""}`}
-                onClick={() => setTab(item.id)}
+                onClick={() => navigateToTab(item.id)}
               >
                 <Icon size={17} />
                 <span>{item.label}</span>
@@ -147,7 +160,7 @@ export default function App() {
                   inspections={inspections}
                   constructionSites={constructionSites}
                   safetyAlerts={safetyAlerts}
-                  onNavigate={setTab}
+                  onNavigate={navigateToTab}
                 />
               )}
               {tab === "fleet" && (

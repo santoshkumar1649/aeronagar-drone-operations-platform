@@ -42,6 +42,14 @@ def test_health_and_overview(client: TestClient):
     assert data["construction"]["total_sites"] == 6
 
 
+def test_day1_foundation_endpoints(client: TestClient):
+    assert client.get("/").json()["status"] == "ready"
+    assert client.get("/api/health").json()["status"] == "healthy"
+    dashboard = client.get("/api/dashboard")
+    assert dashboard.status_code == 200
+    assert dashboard.json()["data_status"] == "SIMULATED SAMPLE DATA"
+
+
 def test_drone_lifecycle(client: TestClient):
     list_res = client.get("/api/v1/drones")
     assert list_res.status_code == 200

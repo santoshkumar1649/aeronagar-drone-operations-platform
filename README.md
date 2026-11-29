@@ -20,8 +20,8 @@ As Amaravati undergoes large-scale smart city infrastructure expansion—spannin
 
 | Layer | Technologies |
 | --- | --- |
-| **Frontend** | React 19, Vite 6, Lucide Icons, Custom Aerospace Dark-Theme CSS, Interactive SVG Amaravati GIS Map |
-| **Backend** | Python 3.15, FastAPI, Pydantic v2, Uvicorn, SQLite (`sqlite3`) |
+| **Frontend** | React 19, Vite 6, React Router, Axios, Tailwind CSS, Lucide Icons, Custom Aerospace Dark-Theme CSS |
+| **Backend** | Python 3.15, FastAPI, Pydantic v2, Uvicorn, SQLAlchemy foundation models, SQLite |
 | **AI & GIS Engine** | Pillow-based Aerial CV Analyzer (edge density, dark fissure, moisture & thermal hotspot localization + bounding-box annotation), GeoJSON Ray-Casting Geofence Validator & Haversine Route Estimator |
 | **Testing** | Pytest, FastAPI `TestClient`, Vite production bundle check |
 
@@ -80,12 +80,22 @@ npm run dev
 
 - Web Dashboard: `http://127.0.0.1:5173`
 
+### Day 1 foundation endpoints
+
+- `GET /` — service identity
+- `GET /api/health` — backend liveness
+- `GET /api/dashboard` — clearly labelled `SIMULATED SAMPLE DATA` for the initial dashboard
+
+No real drone integration or unverified AI detection result is claimed by the
+Day 1 foundation.
+
 ## Documentation
 
 - [System Architecture](docs/architecture.md)
 - [REST API Reference](docs/api-reference.md)
 - [Setup & Deployment Guide](docs/setup-guide.md)
 - [Git Branching & Workflow](docs/git-workflow.md)
+- [Project Workflow](docs/project-workflow.md)
 
 ## Repository Structure
 
