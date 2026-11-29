@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from ..database import db_session
 from ..schemas import MissionCreate, MissionStatusUpdate
+from ..services.gis_engine import validate_corridor
 
 
 router = APIRouter(prefix="/missions", tags=["Missions"])
@@ -63,7 +64,7 @@ def list_missions(
 
 @router.post("", status_code=201)
 def create_mission(payload: MissionCreate) -> dict:
-    """Plan a new autonomous drone mission after checking drone availability."""
+    """Plan a new autonomous drone mission after drone & GIS airspace validation."""
     waypoints = [wp.model_dump() for wp in payload.waypoints]
     distance_km, est_min = _route_metrics(waypoints, payload.speed_mps)
 
@@ -80,6 +81,20 @@ def create_mission(payload: MissionCreate) -> dict:
                 detail=f"Drone {payload.drone_code} is under maintenance and cannot be dispatched.",
             )
 
+        corridor_check = validate_corridor(
+            waypoints=waypoints,
+            altitude_m=payload.altitude_m,
+            battery_pct=int(drone["battery_pct"]),
+        )
+        if corridor_check["clearance"] == "BLOCKED_NO_FLY":
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "message": "Flight corridor intersects Amaravati NO-FLY geofence.",
+                    "violations": corridor_check["violations"],
+                },
+            )
+
         count_row = conn.execute("SELECT COUNT(*) AS cnt FROM missions").fetchone()
         next_num = 101 + int(count_row["cnt"])
         mission_code = f"MSN-2026-{next_num}"
@@ -90,7 +105,7 @@ def create_mission(payload: MissionCreate) -> dict:
                 mission_code, title, mission_type, zone_id, drone_code,
                 status, altitude_m, speed_mps, scheduled_at, progress_pct,
                 waypoints_json, distance_km, estimated_duration_min, geofence_clearance
-            ) VALUES (?, ?, ?, ?, ?, 'PLANNED', ?, ?, ?, 0, ?, ?, ?, 'CLEARED')
+            ) VALUES (?, ?, ?, ?, ?, 'PLANNED', ?, ?, ?, 0, ?, ?, ?, ?)
             """,
             (
                 mission_code,
@@ -104,6 +119,7 @@ def create_mission(payload: MissionCreate) -> dict:
                 json.dumps(waypoints),
                 distance_km,
                 est_min,
+                corridor_check["clearance"],
             ),
         )
         row = conn.execute(

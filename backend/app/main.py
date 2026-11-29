@@ -5,16 +5,18 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from .config import CORS_ORIGINS, UPLOAD_DIR, ensure_directories
+from .config import CORS_ORIGINS, SAMPLE_DATA_DIR, UPLOAD_DIR, ensure_directories
 from .database import init_db
-from .routers import analytics, construction, drones, missions, safety
+from .routers import analytics, construction, drones, gis, inspections, missions, safety
 from .seed import seed_database
+from .services.ai_inspector import ensure_sample_aerial_images
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Initialize directories, SQLite schema, and sample Amaravati dataset."""
+    """Initialize directories, SQLite schema, sample imagery, and Amaravati dataset."""
     ensure_directories()
+    ensure_sample_aerial_images(SAMPLE_DATA_DIR / "sample_images")
     init_db()
     seed_database()
     yield
@@ -51,6 +53,8 @@ def health_check() -> dict:
 API_PREFIX = "/api/v1"
 app.include_router(drones.router, prefix=API_PREFIX)
 app.include_router(missions.router, prefix=API_PREFIX)
+app.include_router(inspections.router, prefix=API_PREFIX)
 app.include_router(construction.router, prefix=API_PREFIX)
 app.include_router(safety.router, prefix=API_PREFIX)
+app.include_router(gis.router, prefix=API_PREFIX)
 app.include_router(analytics.router, prefix=API_PREFIX)
