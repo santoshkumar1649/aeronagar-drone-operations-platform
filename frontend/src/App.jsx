@@ -24,7 +24,11 @@ const NAV_ITEMS = [
 ];
 
 export default function App() {
-  const [tab, setTab] = useState("overview");
+  const initialTab = (() => {
+    const param = new URLSearchParams(window.location.search).get("tab");
+    return NAV_ITEMS.some((item) => item.id === param) ? param : "overview";
+  })();
+  const [tab, setTab] = useState(initialTab);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [overview, setOverview] = useState(null);
