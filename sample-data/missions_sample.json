@@ -1,0 +1,90 @@
+[
+  {
+    "mission_code": "MSN-2026-101",
+    "title": "Seed Access Road Asphalt & Culvert Audit",
+    "mission_type": "INFRASTRUCTURE_INSPECTION",
+    "zone_id": "Z-SAR-02",
+    "drone_code": "AN-UAV-01",
+    "status": "IN_PROGRESS",
+    "altitude_m": 75,
+    "speed_mps": 9.5,
+    "scheduled_at": "2026-11-29T09:30:00",
+    "progress_pct": 68,
+    "waypoints": [
+      {"lat": 16.494, "lng": 80.520},
+      {"lat": 16.498, "lng": 80.528},
+      {"lat": 16.503, "lng": 80.537},
+      {"lat": 16.499, "lng": 80.541}
+    ]
+  },
+  {
+    "mission_code": "MSN-2026-102",
+    "title": "Krishna Riverbank Embankment Erosion Scan",
+    "mission_type": "GEOSPATIAL_MAPPING",
+    "zone_id": "Z-KRF-03",
+    "drone_code": "AN-UAV-02",
+    "status": "IN_PROGRESS",
+    "altitude_m": 95,
+    "speed_mps": 12.0,
+    "scheduled_at": "2026-11-29T10:15:00",
+    "progress_pct": 52,
+    "waypoints": [
+      {"lat": 16.540, "lng": 80.502},
+      {"lat": 16.546, "lng": 80.515},
+      {"lat": 16.548, "lng": 80.528},
+      {"lat": 16.541, "lng": 80.536}
+    ]
+  },
+  {
+    "mission_code": "MSN-2026-103",
+    "title": "Rayapudi Substation Thermal Hotspot Sweep",
+    "mission_type": "SAFETY_SURVEILLANCE",
+    "zone_id": "Z-RAY-04",
+    "drone_code": "AN-UAV-03",
+    "status": "PLANNED",
+    "altitude_m": 65,
+    "speed_mps": 7.0,
+    "scheduled_at": "2026-11-29T14:00:00",
+    "progress_pct": 0,
+    "waypoints": [
+      {"lat": 16.525, "lng": 80.483},
+      {"lat": 16.528, "lng": 80.491},
+      {"lat": 16.526, "lng": 80.499}
+    ]
+  },
+  {
+    "mission_code": "MSN-2026-104",
+    "title": "Secretariat Outer Ring Volumetric Survey",
+    "mission_type": "CONSTRUCTION_PROGRESS",
+    "zone_id": "Z-GOV-01",
+    "drone_code": "AN-UAV-05",
+    "status": "COMPLETED",
+    "altitude_m": 85,
+    "speed_mps": 10.0,
+    "scheduled_at": "2026-11-28T11:00:00",
+    "progress_pct": 100,
+    "waypoints": [
+      {"lat": 16.510, "lng": 80.508},
+      {"lat": 16.522, "lng": 80.508},
+      {"lat": 16.523, "lng": 80.524},
+      {"lat": 16.510, "lng": 80.524}
+    ]
+  },
+  {
+    "mission_code": "MSN-2026-105",
+    "title": "Nelapadu Judicial Complex Structural Facade Check",
+    "mission_type": "CONSTRUCTION_PROGRESS",
+    "zone_id": "Z-NEL-06",
+    "drone_code": "AN-UAV-04",
+    "status": "COMPLETED",
+    "altitude_m": 60,
+    "speed_mps": 6.5,
+    "scheduled_at": "2026-11-27T15:30:00",
+    "progress_pct": 100,
+    "waypoints": [
+      {"lat": 16.501, "lng": 80.482},
+      {"lat": 16.507, "lng": 80.489},
+      {"lat": 16.511, "lng": 80.496}
+    ]
+  }
+]
