@@ -45,9 +45,45 @@ def test_health_and_overview(client: TestClient):
 def test_day1_foundation_endpoints(client: TestClient):
     assert client.get("/").json()["status"] == "ready"
     assert client.get("/api/health").json()["status"] == "healthy"
+
+
+def test_day2_database_dashboard_and_drone_crud(client: TestClient):
     dashboard = client.get("/api/dashboard")
     assert dashboard.status_code == 200
-    assert dashboard.json()["data_status"] == "SIMULATED SAMPLE DATA"
+    assert dashboard.json()["data_status"] == "DATABASE"
+    assert dashboard.json()["drones"]["total"] == 4
+
+    drones = client.get("/api/drones")
+    assert drones.status_code == 200
+    drone_id = drones.json()[0]["id"]
+    assert client.get(f"/api/drones/{drone_id}").status_code == 200
+
+    created = client.post(
+        "/api/drones",
+        json={"drone_code": "DAY2-TEST", "name": "Test Drone", "model": "Test Model", "status": "IDLE", "battery_level": 88},
+    )
+    assert created.status_code == 201
+    created_id = created.json()["id"]
+    updated = client.put(
+        f"/api/drones/{created_id}",
+        json={"drone_code": "DAY2-TEST", "name": "Updated Drone", "model": "Test Model", "status": "ACTIVE", "battery_level": 77},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["status"] == "ACTIVE"
+    assert client.delete(f"/api/drones/{created_id}").status_code == 204
+
+
+def test_day2_missions_and_alerts(client: TestClient):
+    drones = client.get("/api/drones").json()
+    mission = client.post(
+        "/api/missions",
+        json={"mission_code": "DAY2-MSN-TEST", "title": "Test Survey", "mission_type": "MAPPING", "assigned_drone_id": drones[0]["id"], "start_location": "Start", "destination": "Destination"},
+    )
+    assert mission.status_code == 201
+    assert client.get("/api/missions").status_code == 200
+    alerts = client.get("/api/alerts")
+    assert alerts.status_code == 200
+    assert len(alerts.json()) == 3
 
 
 def test_drone_lifecycle(client: TestClient):

@@ -1,7 +1,8 @@
 """Pydantic request and response schemas for AeroNagar API."""
 
 from typing import Literal
-from pydantic import BaseModel, Field
+from datetime import datetime
+from pydantic import BaseModel, Field, ConfigDict
 
 
 DroneStatus = Literal["ACTIVE", "READY", "CHARGING", "MAINTENANCE"]
@@ -82,3 +83,49 @@ class GeofenceCheckRequest(BaseModel):
     waypoints: list[Waypoint] = Field(..., min_length=1)
     wind_mps: float = Field(6.5, ge=0.0, le=35.0)
     battery_pct: int = Field(85, ge=0, le=100)
+
+
+class Day2DroneBase(BaseModel):
+    drone_code: str = Field(..., min_length=2, max_length=32)
+    name: str = Field(..., min_length=2, max_length=120)
+    model: str = Field(..., min_length=2, max_length=120)
+    status: Literal["ACTIVE", "IDLE", "MAINTENANCE"] = "IDLE"
+    battery_level: int = Field(100, ge=0, le=100)
+    latitude: float = Field(16.5131, ge=-90, le=90)
+    longitude: float = Field(80.5165, ge=-180, le=180)
+
+
+class Day2DroneCreate(Day2DroneBase):
+    pass
+
+
+class Day2DroneRead(Day2DroneBase):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    last_seen: datetime
+
+
+class Day2MissionCreate(BaseModel):
+    mission_code: str = Field(..., min_length=2, max_length=32)
+    title: str = Field(..., min_length=3, max_length=160)
+    mission_type: str = Field(..., min_length=2, max_length=80)
+    status: Literal["PENDING", "ACTIVE", "COMPLETED"] = "PENDING"
+    assigned_drone_id: int | None = None
+    start_location: str = Field(..., min_length=2, max_length=255)
+    destination: str = Field(..., min_length=2, max_length=255)
+
+
+class Day2MissionRead(Day2MissionCreate):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    created_at: datetime
+
+
+class Day2AlertRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    title: str
+    description: str
+    severity: str
+    status: str
+    created_at: datetime
