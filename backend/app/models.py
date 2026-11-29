@@ -1,8 +1,9 @@
-"""SQLAlchemy foundation models for the Day 1 data layer."""
+"""SQLAlchemy models and session configuration for AeroNagar."""
 
 from datetime import datetime
+from uuid import uuid4
 
-from sqlalchemy import DateTime, Float, Integer, String, Text, create_engine
+from sqlalchemy import DateTime, Float, Integer, String, Text, create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 from .config import DB_PATH
@@ -27,44 +28,16 @@ class Drone(Base):
     drone_code: Mapped[str] = mapped_column(String(32), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(120))
     model: Mapped[str] = mapped_column(String(120))
-    status: Mapped[str] = mapped_column(String(40), default="READY")
-    battery_pct: Mapped[int] = mapped_column(Integer, default=100)
-
-
-class Mission(Base):
-    __tablename__ = "mission_registry"
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    mission_code: Mapped[str] = mapped_column(String(32), unique=True, index=True)
-    title: Mapped[str] = mapped_column(String(160))
-    status: Mapped[str] = mapped_column(String(40), default="PLANNED")
-    drone_code: Mapped[str] = mapped_column(String(32))
-    zone_id: Mapped[str] = mapped_column(String(32))
-
-
-class Alert(Base):
-    __tablename__ = "alerts"
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    alert_code: Mapped[str] = mapped_column(String(32), unique=True, index=True)
-    severity: Mapped[str] = mapped_column(String(40))
-    title: Mapped[str] = mapped_column(String(160))
-    description: Mapped[str] = mapped_column(Text)
-
-
-class Day2Drone(Base):
-    __tablename__ = "day2_drones"
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    drone_code: Mapped[str] = mapped_column(String(32), unique=True, index=True)
-    name: Mapped[str] = mapped_column(String(120))
-    model: Mapped[str] = mapped_column(String(120))
     status: Mapped[str] = mapped_column(String(32), default="IDLE")
     battery_level: Mapped[int] = mapped_column(Integer, default=100)
+    battery_pct: Mapped[int] = mapped_column(Integer, default=100)
     latitude: Mapped[float] = mapped_column(Float, default=16.5131)
     longitude: Mapped[float] = mapped_column(Float, default=80.5165)
     last_seen: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 
-class Day2Mission(Base):
-    __tablename__ = "day2_missions"
+class Mission(Base):
+    __tablename__ = "mission_registry"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     mission_code: Mapped[str] = mapped_column(String(32), unique=True, index=True)
     title: Mapped[str] = mapped_column(String(160))
@@ -74,16 +47,20 @@ class Day2Mission(Base):
     start_location: Mapped[str] = mapped_column(String(255))
     destination: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    # Legacy compatibility columns retained while the existing SQLite tables migrate.
+    drone_code: Mapped[str] = mapped_column(String(32), default="")
+    zone_id: Mapped[str] = mapped_column(String(32), default="")
 
 
-class Day2Alert(Base):
-    __tablename__ = "day2_alerts"
+class Alert(Base):
+    __tablename__ = "alerts"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     title: Mapped[str] = mapped_column(String(160))
     description: Mapped[str] = mapped_column(Text)
     severity: Mapped[str] = mapped_column(String(32), default="MEDIUM")
     status: Mapped[str] = mapped_column(String(32), default="PENDING")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    alert_code: Mapped[str] = mapped_column(String(32), default=lambda: f"D2-{uuid4().hex[:10].upper()}")
 
 
 engine = create_engine(f"sqlite:///{DB_PATH}", connect_args={"check_same_thread": False})
@@ -91,5 +68,31 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 
 def init_orm() -> None:
-    """Create the ORM foundation tables without altering feature tables."""
+    """Create ORM tables without modifying or deleting existing databases."""
     Base.metadata.create_all(bind=engine)
+    required_columns = {
+        "drone_registry": {
+            "battery_level": "INTEGER NOT NULL DEFAULT 100",
+            "latitude": "REAL NOT NULL DEFAULT 16.5131",
+            "longitude": "REAL NOT NULL DEFAULT 80.5165",
+            "last_seen": "TEXT NOT NULL DEFAULT '1970-01-01 00:00:00'",
+        },
+        "mission_registry": {
+            "mission_type": "TEXT NOT NULL DEFAULT 'GENERAL'",
+            "assigned_drone_id": "INTEGER",
+            "start_location": "TEXT NOT NULL DEFAULT ''",
+            "destination": "TEXT NOT NULL DEFAULT ''",
+            "created_at": "TEXT NOT NULL DEFAULT '1970-01-01 00:00:00'",
+        },
+        "alerts": {
+            "status": "TEXT NOT NULL DEFAULT 'PENDING'",
+            "created_at": "TEXT NOT NULL DEFAULT '1970-01-01 00:00:00'",
+        },
+    }
+    with engine.begin() as connection:
+        inspector = inspect(connection)
+        for table, columns in required_columns.items():
+            existing = {column["name"] for column in inspector.get_columns(table)}
+            for name, definition in columns.items():
+                if name not in existing:
+                    connection.execute(text(f'ALTER TABLE "{table}" ADD COLUMN "{name}" {definition}'))
