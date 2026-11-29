@@ -1,0 +1,86 @@
+{
+  "type": "FeatureCollection",
+  "name": "Amaravati_Safety_Geofences",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "geofence_id": "GF-NFZ-01",
+        "name": "Secretariat VIP Core No-Fly Zone",
+        "restriction_level": "NO_FLY",
+        "max_altitude_m": 0,
+        "reason": "Government administrative security perimeter"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [80.5135, 16.5190],
+          [80.5195, 16.5190],
+          [80.5195, 16.5142],
+          [80.5135, 16.5142],
+          [80.5135, 16.5190]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "geofence_id": "GF-ALT-02",
+        "name": "Amaravati Helipad Approach Corridor",
+        "restriction_level": "RESTRICTED",
+        "max_altitude_m": 60,
+        "reason": "Low-altitude helicopter approach clearance required"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [80.526, 16.514],
+          [80.535, 16.514],
+          [80.535, 16.506],
+          [80.526, 16.506],
+          [80.526, 16.514]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "geofence_id": "GF-PWR-03",
+        "name": "Rayapudi 400kV Transmission Buffer",
+        "restriction_level": "CAUTION",
+        "max_altitude_m": 90,
+        "reason": "High-voltage EMI interference & line clearance"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [80.485, 16.536],
+          [80.496, 16.536],
+          [80.496, 16.529],
+          [80.485, 16.529],
+          [80.485, 16.536]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "geofence_id": "GF-RIV-04",
+        "name": "Krishna River Gust & Flood Alert Zone",
+        "restriction_level": "CAUTION",
+        "max_altitude_m": 110,
+        "reason": "Crosswind shear & riverine bird activity"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [80.505, 16.552],
+          [80.532, 16.552],
+          [80.532, 16.541],
+          [80.505, 16.541],
+          [80.505, 16.552]
+        ]]
+      }
+    }
+  ]
+}
