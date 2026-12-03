@@ -1,7 +1,7 @@
 import { NavLink, useLocation } from "react-router-dom";
-import { Activity, Bell, LayoutDashboard, Plane, RefreshCw, Target } from "lucide-react";
+import { Activity, AlertTriangle, Bell, BarChart3, Building2, ImageUp, LayoutDashboard, Package, Plane, RefreshCw, ShieldCheck, Target } from "lucide-react";
 
-const links = [["/dashboard", "Dashboard", LayoutDashboard], ["/drones", "Drone Fleet", Plane], ["/missions", "Missions", Target], ["/alerts", "Alerts", Bell]];
+const links = [["/dashboard", "Dashboard", LayoutDashboard], ["/drones", "Drone Fleet", Plane], ["/missions", "Missions", Target], ["/airspace", "Airspace Safety", ShieldCheck], ["/deliveries", "Medicine Delivery", Package], ["/construction", "Construction", Building2], ["/inspections", "AI Image Analysis", ImageUp], ["/boundaries", "Boundary Review", AlertTriangle], ["/reports", "Reports", BarChart3], ["/alerts", "Alerts", Bell]];
 
 export default function OperationsShell({ children, onRefresh }) {
   const location = useLocation();

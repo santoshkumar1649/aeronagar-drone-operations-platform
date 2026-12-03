@@ -1,0 +1,5 @@
+# AI environment additions for CPU YOLO26 inference (Python 3.13).
+# Install from the official PyTorch CPU wheel index on Windows, then install this file.
+torch==2.15.0
+torchvision==0.29.2
+ultralytics==8.4.224

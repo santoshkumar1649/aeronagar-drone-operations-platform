@@ -9,7 +9,7 @@ from .config import CORS_ORIGINS, SAMPLE_DATA_DIR, UPLOAD_DIR, ensure_directorie
 from .database import init_db
 from .models import init_orm
 from .day2_seed import seed_day2_data
-from .routers import analytics, construction, day1, day2_alerts, day2_dashboard, day2_drones, day2_missions, drones, gis, inspections, missions, safety
+from .routers import airspace, analytics, construction, day1, day2_alerts, day2_dashboard, day2_drones, day2_missions, deliveries, drones, encroachment, gis, inspections, missions, reports, safety
 from .seed import seed_database
 from .services.ai_inspector import ensure_sample_aerial_images
 
@@ -66,4 +66,8 @@ app.include_router(inspections.router, prefix=API_PREFIX)
 app.include_router(construction.router, prefix=API_PREFIX)
 app.include_router(safety.router, prefix=API_PREFIX)
 app.include_router(gis.router, prefix=API_PREFIX)
+app.include_router(encroachment.router, prefix=API_PREFIX)
+app.include_router(airspace.router, prefix=API_PREFIX)
 app.include_router(analytics.router, prefix=API_PREFIX)
+app.include_router(deliveries.router, prefix=API_PREFIX)
+app.include_router(reports.router, prefix=API_PREFIX)

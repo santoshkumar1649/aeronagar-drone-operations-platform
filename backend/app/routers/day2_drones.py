@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..models import Drone
+from ..models import Drone, Mission
 from ..schemas import Day2DroneCreate, Day2DroneRead
 from .day2_dashboard import get_db
 
@@ -23,6 +23,41 @@ def get_drone(drone_id: int, session: Session = Depends(get_db)):
     if not drone:
         raise HTTPException(404, "Drone not found")
     return drone
+
+
+@router.get("/{drone_id}/details")
+def get_drone_details(drone_id: int, session: Session = Depends(get_db)):
+    drone = session.get(Drone, drone_id)
+    if not drone:
+        raise HTTPException(404, "Drone not found")
+    missions = session.scalars(
+        select(Mission).where(Mission.assigned_drone_id == drone_id).order_by(Mission.created_at.desc())
+    ).all()
+    def mission_summary(mission):
+        return {
+            "id": mission.id,
+            "mission_code": mission.mission_code,
+            "title": mission.title,
+            "status": mission.status,
+            "operator_name": mission.operator_name,
+            "destination": mission.destination,
+            "route": __import__("json").loads(mission.route_json or "[]"),
+        }
+    return {
+        "drone": {
+            "id": drone.id,
+            "drone_code": drone.drone_code,
+            "name": drone.name,
+            "model": drone.model,
+            "status": drone.status,
+            "battery_level": drone.battery_level,
+            "latitude": drone.latitude,
+            "longitude": drone.longitude,
+            "last_seen": drone.last_seen,
+        },
+        "assigned_mission": next((mission_summary(item) for item in missions if item.status not in {"COMPLETED", "ABORTED"}), None),
+        "mission_history": [mission_summary(item) for item in missions],
+    }
 
 
 @router.post("", response_model=Day2DroneRead, status_code=status.HTTP_201_CREATED)

@@ -7,6 +7,8 @@ from pydantic import BaseModel, Field, ConfigDict
 
 DroneStatus = Literal["ACTIVE", "READY", "CHARGING", "MAINTENANCE"]
 MissionStatus = Literal["PLANNED", "IN_PROGRESS", "COMPLETED", "ABORTED"]
+Day3MissionStatus = Literal["PENDING", "ASSIGNED", "IN_PROGRESS", "COMPLETED", "ABORTED"]
+MissionPriority = Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]
 SeverityLevel = Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]
 
 
@@ -78,6 +80,48 @@ class InspectionStatusUpdate(BaseModel):
     status: Literal["OPEN", "ACKNOWLEDGED", "RESOLVED"]
 
 
+class BoundaryAnalysisCreate(BaseModel):
+    boundary_id: str | None = Field(None, min_length=2, max_length=32)
+    asset_name: str = Field(..., min_length=2, max_length=160)
+    authorized_polygon: list[list[float]] = Field(default_factory=list, min_length=3, max_length=500)
+    observed_polygon: list[list[float]] = Field(..., min_length=3, max_length=500)
+
+
+class AirspaceRouteCheckRequest(BaseModel):
+    altitude_m: float = Field(75.0, ge=0.0, le=300.0)
+    waypoints: list[Waypoint] = Field(..., min_length=2, max_length=100)
+
+
+class MissionSafetyValidationRequest(BaseModel):
+    minimum_battery_pct: int = Field(25, ge=1, le=100)
+
+
+class DeliveryCreate(BaseModel):
+    medicine_name: str = Field(..., min_length=2, max_length=160)
+    package_description: str = Field(..., min_length=2, max_length=500)
+    pickup_location: str = Field(..., min_length=2, max_length=255)
+    destination_location: str = Field(..., min_length=2, max_length=255)
+    recipient_details: str = Field(..., min_length=2, max_length=255)
+    priority: MissionPriority = "MEDIUM"
+    requested_delivery_time: str = Field(..., min_length=4, max_length=64)
+    mission_id: int | None = None
+
+
+class DeliveryAssignment(BaseModel):
+    mission_id: int | None = None
+    drone_id: int
+    operator_name: str = Field(..., min_length=2, max_length=120)
+
+
+class DeliveryStatusUpdate(BaseModel):
+    status: Literal["FAILED", "CANCELLED"]
+    reason: str = Field(..., min_length=2, max_length=500)
+
+
+class DeliveryStartRequest(BaseModel):
+    minimum_battery_pct: int = Field(25, ge=1, le=100)
+
+
 class GeofenceCheckRequest(BaseModel):
     altitude_m: float = Field(75.0, ge=0.0, le=300.0)
     waypoints: list[Waypoint] = Field(..., min_length=1)
@@ -109,16 +153,43 @@ class Day2MissionCreate(BaseModel):
     mission_code: str = Field(..., min_length=2, max_length=32)
     title: str = Field(..., min_length=3, max_length=160)
     mission_type: str = Field(..., min_length=2, max_length=80)
-    status: Literal["PENDING", "ACTIVE", "COMPLETED"] = "PENDING"
+    status: Day3MissionStatus = "PENDING"
+    priority: MissionPriority = "MEDIUM"
     assigned_drone_id: int | None = None
+    operator_name: str = Field("", max_length=120)
     start_location: str = Field(..., min_length=2, max_length=255)
     destination: str = Field(..., min_length=2, max_length=255)
+    route: list[Waypoint] = Field(default_factory=list, max_length=20)
 
 
-class Day2MissionRead(Day2MissionCreate):
-    model_config = ConfigDict(from_attributes=True)
+class Day2MissionRead(BaseModel):
     id: int
+    mission_code: str
+    title: str
+    mission_type: str
+    status: Day3MissionStatus
+    priority: MissionPriority
+    assigned_drone_id: int | None
+    operator_name: str
+    start_location: str
+    destination: str
     created_at: datetime
+    route: list[Waypoint]
+    progress_pct: int
+    telemetry: dict
+
+
+class MissionAssignmentCreate(BaseModel):
+    drone_id: int
+
+
+class MissionStatusUpdateDay3(BaseModel):
+    status: Day3MissionStatus
+
+
+class MissionSimulationRead(BaseModel):
+    mission: Day2MissionRead
+    simulation: dict
 
 
 class Day2AlertRead(BaseModel):

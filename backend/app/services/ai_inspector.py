@@ -1,7 +1,47 @@
 """AI-powered aerial imagery inspection & annotated defect detection service."""
 
 from pathlib import Path
+from collections import Counter
+import shutil
+from threading import Lock
+from time import perf_counter
 from PIL import Image, ImageDraw, ImageFilter, ImageStat
+
+try:
+    import cv2
+except ImportError:  # OpenCV is optional until the environment supports it.
+    cv2 = None
+
+try:
+    from ultralytics import YOLO
+except ImportError:  # Ultralytics is optional until a compatible runtime is available.
+    YOLO = None
+
+from ..config import (
+    DAMAGE_MODEL_CLASSES,
+    DAMAGE_MODEL_PATH,
+    DAMAGE_MODEL_VARIANT,
+    YOLO_DEVICE,
+    YOLO_MODEL_PATH,
+    YOLO_MODEL_VARIANT,
+)
+
+
+_YOLO_MODEL = None
+_YOLO_MODEL_KEY: str | None = None
+_YOLO_INIT_ERROR: str | None = None
+_YOLO_LOCK = Lock()
+_DAMAGE_MODEL = None
+_DAMAGE_MODEL_KEY: str | None = None
+_DAMAGE_INIT_ERROR: str | None = None
+_DAMAGE_LOCK = Lock()
+
+DAMAGE_INSPECTION_MODE = "INFRASTRUCTURE_DAMAGE"
+DAMAGE_UNAVAILABLE_MESSAGE = "Damage inspection cannot currently run because no specialized damage model is configured."
+DAMAGE_NO_CANDIDATES_MESSAGE = (
+    "No damage candidates were detected by the configured model. "
+    "This does not confirm that the infrastructure is undamaged."
+)
 
 
 DEFECT_ACTIONS = {
@@ -42,7 +82,20 @@ def analyze_aerial_image(
     annotated_output_path: Path,
     inspection_mode: str = "AUTO",
 ) -> dict:
-    """Analyze an aerial drone image, compute CV metrics, localize anomalies, and draw annotations."""
+    """Analyze an image with optional YOLO, otherwise use the existing CV fallback.
+
+    The fallback is deliberately reported as a heuristic anomaly detector. It is not
+    presented as a pretrained object detector or as proof of encroachment, progress,
+    or structural damage.
+    """
+    mode = inspection_mode.upper().strip()
+    if mode == DAMAGE_INSPECTION_MODE:
+        return _analyze_with_damage_model(image_path, annotated_output_path)
+
+    yolo_result = _analyze_with_yolo(image_path, annotated_output_path)
+    if yolo_result is not None:
+        return yolo_result
+
     with Image.open(image_path) as raw_img:
         rgb_img = raw_img.convert("RGB")
         width, height = rgb_img.size
@@ -196,6 +249,16 @@ def analyze_aerial_image(
         "recommended_action": action,
         "detections": detections,
         "metrics": {
+            "model": "AeroNagar CV anomaly heuristic (YOLO unavailable)",
+            "inference_engine": "Pillow edge/color analysis",
+            "detection_engine": "Pillow heuristic anomaly detector",
+            "engine_status": get_yolo_engine_status()["status"],
+            "device": "cpu",
+            "processing_time_ms": None,
+            "total_detection_count": len(detections),
+            "per_class_detection_counts": {defect_type: len(detections)},
+            "opencv_available": cv2 is not None,
+            "yolo_available": YOLO is not None,
             "resolution": f"{width}x{height}",
             "edge_density": round(edge_density, 3),
             "edge_mean": round(edge_mean, 2),
@@ -203,8 +266,239 @@ def analyze_aerial_image(
             "dark_fissure_ratio": round(dark_ratio, 3),
             "moisture_ratio": round(moisture_ratio, 3),
             "thermal_hotspot_ratio": round(thermal_ratio, 3),
+            "inspection_mode": "GENERAL_OBJECT_DETECTION_FALLBACK",
+            "result_state": "HEURISTIC_ANOMALY_RESULT",
         },
     }
+
+
+def _unavailable_damage_result(image_path: Path, annotated_output_path: Path, status: dict) -> dict:
+    """Persist a transparent unavailable result without producing fake damage output."""
+    annotated_output_path.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(image_path, annotated_output_path)
+    with Image.open(image_path) as image:
+        width, height = image.size
+    return {
+        "defect_type": "DAMAGE_MODEL_UNAVAILABLE",
+        "severity": "NOT_ASSESSED",
+        "confidence": 0.0,
+        "summary": DAMAGE_UNAVAILABLE_MESSAGE,
+        "recommended_action": "Configure and validate a specialized infrastructure damage model before running this mode.",
+        "detections": [],
+        "metrics": {
+            "inspection_mode": DAMAGE_INSPECTION_MODE,
+            "result_state": "DAMAGE_MODEL_UNAVAILABLE",
+            "damage_model_status": status["status"],
+            "damage_model_name": status.get("model_name"),
+            "damage_model_supported_classes": list(DAMAGE_MODEL_CLASSES),
+            "model": status.get("model_name"),
+            "model_family": "Specialized infrastructure damage detector",
+            "model_variant": DAMAGE_MODEL_VARIANT or None,
+            "inference_engine": "Specialized infrastructure damage model (not run)",
+            "detection_engine": "Specialized infrastructure damage model (not run)",
+            "engine_status": status["status"],
+            "device": YOLO_DEVICE,
+            "resolution": f"{width}x{height}",
+            "image_dimensions": {"width": width, "height": height},
+            "processing_time_ms": None,
+            "total_detection_count": 0,
+            "per_class_detection_counts": {},
+            "annotated_output_available": False,
+        },
+    }
+
+
+def _analyze_with_damage_model(image_path: Path, annotated_output_path: Path) -> dict:
+    status = get_damage_engine_status()
+    if status["status"] != "READY":
+        return _unavailable_damage_result(image_path, annotated_output_path, status)
+    try:
+        model_path = Path(DAMAGE_MODEL_PATH).expanduser().resolve()
+        model = _get_damage_model(model_path)
+        start = perf_counter()
+        results = model.predict(source=str(image_path), device=YOLO_DEVICE, verbose=False)
+        processing_time_ms = round((perf_counter() - start) * 1000, 2)
+        result = results[0]
+        names = result.names
+        supported_classes = sorted(str(value) for value in (names.values() if isinstance(names, dict) else names))
+        configured_classes = set(DAMAGE_MODEL_CLASSES)
+        detections = []
+        for box in result.boxes:
+            class_id = int(box.cls[0])
+            class_name = str(names[class_id])
+            if configured_classes and class_name not in configured_classes:
+                continue
+            detections.append({
+                "class_id": class_id,
+                "class_name": class_name,
+                "label": class_name,
+                "confidence": round(float(box.conf[0]), 4),
+                "bbox": [round(float(value), 2) for value in box.xyxy[0].tolist()],
+            })
+        annotated_output_path.parent.mkdir(parents=True, exist_ok=True)
+        result.save(filename=str(annotated_output_path))
+        with Image.open(image_path) as image:
+            width, height = image.size
+        found = bool(detections)
+        return {
+            "defect_type": "DAMAGE_CANDIDATES_FOUND" if found else "NO_DAMAGE_CANDIDATES_DETECTED",
+            "severity": "NOT_ASSESSED",
+            "confidence": max((item["confidence"] for item in detections), default=0.0),
+            "summary": "Damage candidate regions detected by the configured specialized model." if found else DAMAGE_NO_CANDIDATES_MESSAGE,
+            "recommended_action": "Send candidate regions for qualified human review; model output is not a structural safety certification.",
+            "detections": detections,
+            "metrics": {
+                "inspection_mode": DAMAGE_INSPECTION_MODE,
+                "result_state": "DAMAGE_CANDIDATES_FOUND" if found else "NO_DAMAGE_CANDIDATES_DETECTED",
+                "damage_model_status": "READY",
+                "damage_model_name": model_path.name,
+                "model": model_path.name,
+                "model_family": "Specialized infrastructure damage detector",
+                "model_variant": DAMAGE_MODEL_VARIANT or model_path.stem,
+                "weight_identifier": str(model_path),
+                "inference_engine": "Specialized infrastructure damage model",
+                "detection_engine": "Specialized infrastructure damage model",
+                "engine_status": "READY",
+                "device": YOLO_DEVICE,
+                "resolution": f"{width}x{height}",
+                "image_dimensions": {"width": width, "height": height},
+                "processing_time_ms": processing_time_ms,
+                "total_detection_count": len(detections),
+                "per_class_detection_counts": dict(Counter(item["class_name"] for item in detections)),
+                "supported_classes": supported_classes,
+                "annotated_output_available": True,
+            },
+        }
+    except Exception as exc:
+        global _DAMAGE_INIT_ERROR
+        _DAMAGE_INIT_ERROR = str(exc)
+        status = get_damage_engine_status()
+        return _unavailable_damage_result(image_path, annotated_output_path, {**status, "status": "MODEL LOAD FAILED"})
+
+
+def _get_damage_model(model_path: Path):
+    global _DAMAGE_MODEL, _DAMAGE_MODEL_KEY, _DAMAGE_INIT_ERROR
+    key = str(model_path)
+    with _DAMAGE_LOCK:
+        if _DAMAGE_MODEL is None or _DAMAGE_MODEL_KEY != key:
+            _DAMAGE_MODEL = YOLO(key)
+            _DAMAGE_MODEL_KEY = key
+            _DAMAGE_INIT_ERROR = None
+    return _DAMAGE_MODEL
+
+
+def get_damage_engine_status() -> dict:
+    model_path = Path(DAMAGE_MODEL_PATH).expanduser() if DAMAGE_MODEL_PATH else None
+    base = {
+        "status": "MODEL NOT CONFIGURED" if not model_path else "MODEL WEIGHTS MISSING",
+        "model_name": model_path.name if model_path else None,
+        "model_variant": DAMAGE_MODEL_VARIANT or None,
+        "model_family": "Specialized infrastructure damage detector",
+        "device": YOLO_DEVICE,
+        "weights_available": bool(model_path and model_path.is_file()),
+        "supported_classes": list(DAMAGE_MODEL_CLASSES),
+    }
+    if YOLO is None:
+        return {**base, "status": "MODEL LOAD FAILED", "detail": "Ultralytics is not installed in the active environment."}
+    if not model_path:
+        return {**base, "detail": "Set AERONAGAR_DAMAGE_MODEL to specialized model weights."}
+    if not model_path.is_file():
+        return {**base, "detail": str(DAMAGE_MODEL_PATH)}
+    if _DAMAGE_INIT_ERROR:
+        return {**base, "status": "MODEL LOAD FAILED", "detail": _DAMAGE_INIT_ERROR}
+    return {**base, "status": "READY", "detail": str(model_path)}
+
+
+def _analyze_with_yolo(image_path: Path, annotated_output_path: Path) -> dict | None:
+    """Run the configured model once per process and explicitly report its status."""
+    status = get_yolo_engine_status()
+    if status["status"] != "YOLO26 READY":
+        return None
+    model_path = Path(YOLO_MODEL_PATH).expanduser().resolve()
+    try:
+        model = _get_yolo_model(model_path)
+        start = perf_counter()
+        results = model.predict(source=str(image_path), device=YOLO_DEVICE, verbose=False)
+        processing_time_ms = round((perf_counter() - start) * 1000, 2)
+        result = results[0]
+        names = result.names
+        detections = []
+        for box in result.boxes:
+            coords = [round(float(value), 2) for value in box.xyxy[0].tolist()]
+            class_id = int(box.cls[0])
+            detections.append({
+                "class_id": class_id,
+                "class_name": str(names[class_id]),
+                "label": str(names[class_id]),
+                "confidence": round(float(box.conf[0]), 4),
+                "bbox": coords,
+            })
+        annotated_output_path.parent.mkdir(parents=True, exist_ok=True)
+        result.save(filename=str(annotated_output_path))
+        with Image.open(image_path) as image:
+            width, height = image.size
+        top = max(detections, key=lambda item: item["confidence"], default=None)
+        return {
+            "defect_type": top["label"] if top else "NO_OBJECTS_DETECTED",
+            "severity": "LOW",
+            "confidence": top["confidence"] if top else 0.0,
+            "summary": "Objects detected by the configured local pretrained YOLO model.",
+            "recommended_action": "Review detections with an appropriately qualified operator; model output is not a condition assessment.",
+            "detections": detections,
+            "metrics": {
+                "model": model_path.name,
+                "model_family": "Ultralytics YOLO",
+                "model_variant": YOLO_MODEL_VARIANT,
+                "weight_identifier": str(model_path),
+                "inference_engine": "Ultralytics YOLO26",
+                "detection_engine": "Ultralytics YOLO26",
+                "engine_status": "YOLO26 READY",
+                "device": YOLO_DEVICE,
+                "resolution": f"{width}x{height}",
+                "image_dimensions": {"width": width, "height": height},
+                "processing_time_ms": processing_time_ms,
+                "total_detection_count": len(detections),
+                "per_class_detection_counts": dict(Counter(det["class_name"] for det in detections)),
+                "supported_classes": sorted({str(names[int(box.cls[0])]) for box in result.boxes}),
+                "inspection_mode": "GENERAL_OBJECT_DETECTION",
+                "result_state": "OBJECTS_DETECTED" if detections else "NO_OBJECTS_DETECTED",
+            },
+        }
+    except Exception as exc:
+        global _YOLO_INIT_ERROR
+        _YOLO_INIT_ERROR = str(exc)
+        return None
+
+
+def _get_yolo_model(model_path: Path):
+    global _YOLO_MODEL, _YOLO_MODEL_KEY, _YOLO_INIT_ERROR
+    key = str(model_path)
+    with _YOLO_LOCK:
+        if _YOLO_MODEL is None or _YOLO_MODEL_KEY != key:
+            _YOLO_MODEL = YOLO(key)
+            _YOLO_MODEL_KEY = key
+            _YOLO_INIT_ERROR = None
+    return _YOLO_MODEL
+
+
+def get_yolo_engine_status() -> dict:
+    """Return a truthful readiness state without loading weights on every request."""
+    model_path = Path(YOLO_MODEL_PATH).expanduser() if YOLO_MODEL_PATH else None
+    base = {
+        "model_family": "Ultralytics YOLO",
+        "model_variant": YOLO_MODEL_VARIANT,
+        "model_name": model_path.name if model_path else None,
+        "device": YOLO_DEVICE,
+        "detection_engine": "Ultralytics YOLO26",
+        "weights_available": bool(model_path and model_path.is_file()),
+    }
+    if YOLO is None:
+        return {**base, "status": "YOLO26 NOT INSTALLED", "detail": "Install the isolated YOLO environment."}
+    if not model_path or not model_path.is_file():
+        return {**base, "status": "MODEL WEIGHTS MISSING", "detail": str(YOLO_MODEL_PATH)}
+    if _YOLO_INIT_ERROR:
+        return {**base, "status": "MODEL INITIALIZATION FAILED", "detail": _YOLO_INIT_ERROR}
+    return {**base, "status": "YOLO26 READY", "detail": str(model_path)}
 
 
 def ensure_sample_aerial_images(sample_images_dir: Path) -> list[str]:

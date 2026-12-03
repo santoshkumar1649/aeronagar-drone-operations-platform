@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Cpu, Image as ImageIcon, ScanSearch, Upload } from "lucide-react";
 import { api } from "../api/client";
 
@@ -19,6 +19,31 @@ export default function AiInspectionLab({ inspections, samples, zones, onRefresh
   const [activeResult, setActiveResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [engineStatus, setEngineStatus] = useState(null);
+  const [damageStatus, setDamageStatus] = useState(null);
+
+  useEffect(() => {
+    api.getInspectionEngineStatus().then((status) => { setEngineStatus(status); setDamageStatus(status.damage_inspection || null); }).catch(() => { setEngineStatus(null); setDamageStatus(null); });
+  }, []);
+
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0] || null;
+    if (!file) {
+      setSelectedFile(null);
+      setPreviewUrl("");
+      return;
+    }
+    if (!file.type.startsWith("image/") || file.size > 10 * 1024 * 1024) {
+      setSelectedFile(null);
+      setPreviewUrl("");
+      setError("Choose a readable image up to 10 MB.");
+      return;
+    }
+    setError("");
+    setSelectedFile(file);
+    setPreviewUrl(URL.createObjectURL(file));
+  };
 
   const handleUploadAnalyze = async (e) => {
     e.preventDefault();
@@ -36,6 +61,8 @@ export default function AiInspectionLab({ inspections, samples, zones, onRefresh
       fd.append("inspection_mode", mode);
       const res = await api.analyzeUpload(fd);
       setActiveResult(res);
+      setEngineStatus((current) => ({ ...(current || {}), status: res.engine_status, detail: res.weight_identifier }));
+      if (res.metrics?.damage_model_status) setDamageStatus((current) => ({ ...(current || {}), status: res.metrics.damage_model_status, model_name: res.metrics.damage_model_name }));
       await onRefresh();
     } catch (err) {
       setError(err.message);
@@ -53,8 +80,10 @@ export default function AiInspectionLab({ inspections, samples, zones, onRefresh
         asset_name: sample.asset_name,
         latitude: sample.latitude || 16.5131,
         longitude: sample.longitude || 80.5165,
+        inspection_mode: mode,
       });
       setActiveResult(res);
+      setEngineStatus((current) => ({ ...(current || {}), status: res.engine_status, detail: res.weight_identifier }));
       await onRefresh();
     } catch (err) {
       setError(err.message);
@@ -89,7 +118,8 @@ export default function AiInspectionLab({ inspections, samples, zones, onRefresh
             <div className="form-grid">
               <div className="field">
                 <label>Aerial Image (PNG / JPG / WEBP)</label>
-                <input type="file" accept="image/*" onChange={(e) => setSelectedFile(e.target.files?.[0] || null)} />
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/bmp" onChange={handleFileChange} />
+                {previewUrl && <img src={previewUrl} alt="Selected aerial preview" style={{ marginTop: 8, maxHeight: 120, maxWidth: "100%", borderRadius: 6 }} />}
               </div>
               <div className="field">
                 <label>Amaravati Zone</label>
@@ -108,14 +138,17 @@ export default function AiInspectionLab({ inspections, samples, zones, onRefresh
               <div className="field">
                 <label>AI Detection Mode</label>
                 <select value={mode} onChange={(e) => setMode(e.target.value)}>
-                  <option value="AUTO">Auto-Detect Anomaly</option>
-                  <option value="SURFACE_CRACK">Surface Crack Focus</option>
-                  <option value="WATERLOGGING_EROSION">Waterlogging / Erosion Focus</option>
-                  <option value="THERMAL_HOTSPOT">Thermal Hotspot Focus</option>
-                  <option value="SCAFFOLD_ANOMALY">Scaffold / Safety Focus</option>
+                  <option value="AUTO">General Object Detection (YOLO26)</option>
+                  <option value="INFRASTRUCTURE_DAMAGE">Infrastructure Damage Inspection</option>
                 </select>
               </div>
             </div>
+            {engineStatus && mode !== "INFRASTRUCTURE_DAMAGE" && (
+              <div className={`alert-banner ${engineStatus.status === "YOLO26 READY" ? "alert-success" : "alert-error"}`}>
+                Engine: <strong>{engineStatus.status}</strong>{engineStatus.detail ? ` · ${engineStatus.detail}` : ""}
+              </div>
+            )}
+            {damageStatus && mode === "INFRASTRUCTURE_DAMAGE" && <div className={`alert-banner ${damageStatus.status === "READY" ? "alert-success" : "alert-error"}`}>Damage model: <strong>{damageStatus.status}</strong>{damageStatus.detail ? ` · ${damageStatus.detail}` : ""}<br /><span className="muted">Damage inspection never falls back to general YOLO26 or Pillow heuristics.</span></div>}
             <div>
               <button type="submit" className="btn btn-primary" disabled={busy}>
                 <Cpu size={15} /> {busy ? "Analyzing Aerial Frame..." : "Run AI Inspection"}
@@ -149,12 +182,15 @@ export default function AiInspectionLab({ inspections, samples, zones, onRefresh
               <ImageIcon size={17} color="#22c55e" /> Annotated Detection Output
             </h3>
             {latestAnnotated && (
-              <span className={`badge ${sevBadge(latestAnnotated.severity)}`}>
-                {latestAnnotated.defect_type} · {latestAnnotated.severity} ({Math.round(latestAnnotated.confidence * 100)}%)
+              <span style={{ display: latestAnnotated.metrics?.inspection_mode === "INFRASTRUCTURE_DAMAGE" ? "none" : undefined }} className={`badge ${sevBadge(latestAnnotated.severity)}`}>
+                {latestAnnotated.metrics?.result_state || latestAnnotated.defect_type} · {latestAnnotated.severity === "NOT_ASSESSED" ? "Human review required" : `${latestAnnotated.severity} (${Math.round(latestAnnotated.confidence * 100)}%)`}
               </span>
             )}
           </div>
-          {latestAnnotated?.annotated_url ? (
+          {latestAnnotated?.metrics?.inspection_mode === "INFRASTRUCTURE_DAMAGE" && <div className="alert-banner alert-info"><strong>{latestAnnotated.metrics?.result_state || latestAnnotated.defect_type}</strong><br />{latestAnnotated.summary}<br /><span className="muted">Damage candidate output requires human review and does not certify infrastructure safety.</span></div>}
+          {latestAnnotated?.metrics?.result_state === "DAMAGE_MODEL_UNAVAILABLE" ? (
+            <div className="empty-state">The configured damage model is unavailable. No damage analysis was run.</div>
+          ) : latestAnnotated?.annotated_url ? (
             <>
               <div className="image-compare">
                 <div className="image-box">
@@ -167,6 +203,13 @@ export default function AiInspectionLab({ inspections, samples, zones, onRefresh
                 </div>
               </div>
               <div style={{ fontSize: "0.84rem", lineHeight: 1.5 }}>
+                {latestAnnotated.metrics?.inspection_mode === "INFRASTRUCTURE_DAMAGE" && <div className="muted" style={{ marginBottom: 8 }}>Supported damage classes: {(latestAnnotated.metrics?.supported_classes || []).join(", ") || "Reported only by the configured damage model"}</div>}
+                <div className="muted" style={{ marginBottom: 8 }}>
+                  Model: {latestAnnotated.metrics?.model || "Unspecified"} · Engine: {latestAnnotated.metrics?.inference_engine || "Unspecified"}
+                </div>
+                <div className="muted" style={{ marginBottom: 8 }}>
+                  Status: {latestAnnotated.engine_status || "Unspecified"} · Detections: {latestAnnotated.total_detection_count ?? latestAnnotated.detections?.length ?? 0} · Time: {latestAnnotated.processing_time_ms ?? "—"} ms
+                </div>
                 <strong>Finding:</strong> {latestAnnotated.summary}
                 <br />
                 <strong>Recommended Action:</strong> {latestAnnotated.recommended_action}
@@ -179,6 +222,24 @@ export default function AiInspectionLab({ inspections, samples, zones, onRefresh
           )}
         </div>
       </div>
+
+      {latestAnnotated?.detections?.length > 0 && (
+        <div className="card">
+          <div className="card-header"><h3>{latestAnnotated.metrics?.inspection_mode === "INFRASTRUCTURE_DAMAGE" ? "Detected Damage Candidates" : "Detected Objects"}</h3></div>
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Class</th><th>Confidence</th><th>Bounding box (x1, y1, x2, y2)</th></tr></thead>
+              <tbody>{latestAnnotated.detections.map((det, index) => (
+                <tr key={`${det.class_id ?? det.label}-${index}`}>
+                  <td>{det.class_name || det.label}</td>
+                  <td className="mono">{Math.round((det.confidence || 0) * 100)}%</td>
+                  <td className="mono">{(det.bbox || []).map((value) => Math.round(value * 100) / 100).join(", ")}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       <div className="card">
         <div className="card-header">
@@ -208,7 +269,7 @@ export default function AiInspectionLab({ inspections, samples, zones, onRefresh
                   </td>
                   <td className="mono">{insp.zone_id}</td>
                   <td className="mono">{insp.defect_type}</td>
-                  <td className="mono">{Math.round(insp.confidence * 100)}%</td>
+                  <td className="mono">{insp.severity === "NOT_ASSESSED" ? "N/A" : `${Math.round(insp.confidence * 100)}%`}</td>
                   <td>
                     <span className={`badge ${sevBadge(insp.severity)}`}>{insp.severity}</span>
                   </td>
