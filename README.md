@@ -1,108 +1,151 @@
-# AeroNagar — Amaravati Drone Operations & Geospatial Intelligence Platform
+# AeroNagar
 
-**AeroNagar** is an AI-powered drone operations, infrastructure monitoring, geospatial intelligence, construction progress tracking, and safety management platform purpose-built for **Amaravati, Andhra Pradesh**.
+## Amaravati drone operations, geospatial intelligence and infrastructure monitoring
 
----
+AeroNagar is a demonstration platform for coordinating simulated drone missions, inspecting uploaded aerial imagery, reviewing construction image comparisons, validating routes against demonstration airspace zones, and simulating medicine deliveries.
 
-## Project Overview
+It is not a live flight-control system, an approved aviation-authorisation system, a legal encroachment service, or a structural-certification tool.
 
-As Amaravati undergoes large-scale smart city infrastructure expansion—spanning the Government Complex & Secretariat, Seed Access Road corridor, Krishna Riverfront flood embankments, Rayapudi smart utility hubs, Mandadam civic housing, and Nelapadu judicial precincts—AeroNagar provides engineers and UAV operators with a unified command-and-control system.
+## Problem and objectives
 
-## Core Objectives
+Infrastructure teams need a shared view of fleet state, missions, inspection evidence, boundaries, airspace checks and delivery activity. AeroNagar provides that workflow with a React command centre, FastAPI APIs, SQLite persistence and clearly labelled simulated or heuristic data where live integrations are unavailable.
 
-1. **Unified Drone Fleet & Mission Control** — Manage UAV inventory, battery telemetry, flight hours, autonomous corridor waypoints, and mission lifecycle synchronization.
-2. **AI-Powered Infrastructure Inspection** — Analyze uploaded or sample aerial drone captures to detect thermal hotspots, surface cracks, waterlogging/erosion, and scaffolding anomalies with bounding-box overlays and confidence scoring.
-3. **Geospatial Intelligence (GIS)** — Visualize Amaravati development zones, `NO_FLY` / `RESTRICTED` / `CAUTION` geofences, active drones, flight corridors, construction sites, and AI defect pins on an interactive Amaravati map.
-4. **Construction Progress Tracking** — Compare scheduled vs. drone-verified actual completion across major Amaravati corridors and buildings with variance alerts and survey logs.
-5. **Airspace & Site Safety Management** — Automatically block `NO_FLY` corridor violations via ray-casting point-in-polygon validation, monitor wind/battery margins, and triage active safety incidents.
+Objectives:
 
-## Technology Stack
+- manage demo drones, operators, missions and alerts;
+- retain inspection, comparison, boundary and flight-validation records;
+- show the evidence and reasons behind safety decisions;
+- keep actual image-analysis output separate from simulated telemetry; and
+- provide reproducible reports and CSV exports from persisted records.
 
-| Layer | Technologies |
+## Features and modules
+
+- Operations dashboard with fleet, mission, alert and delivery statistics.
+- Drone fleet management and mission lifecycle with GPS route simulation.
+- AI Image Analysis using the current Pillow heuristic fallback; no YOLO model is enabled in the current environment.
+- Construction Monitoring with two-image comparison, OpenCV when installed, and a clearly labelled Pillow fallback.
+- Preliminary GeoJSON boundary/encroachment screening requiring human verification.
+- Demonstration airspace zones and route/safety validation with PASS, WARNING or FAIL outcomes.
+- Medicine delivery request, assignment, safety-gated simulation and history.
+- Reports summary and CSV exports for persisted deliveries, missions, inspections, comparisons and validations.
+
+## Technology stack
+
+| Layer | Actual repository technology |
 | --- | --- |
-| **Frontend** | React 19, Vite 6, Lucide Icons, Custom Aerospace Dark-Theme CSS, Interactive SVG Amaravati GIS Map |
-| **Backend** | Python 3.15, FastAPI, Pydantic v2, Uvicorn, SQLite (`sqlite3`) |
-| **AI & GIS Engine** | Pillow-based Aerial CV Analyzer (edge density, dark fissure, moisture & thermal hotspot localization + bounding-box annotation), GeoJSON Ray-Casting Geofence Validator & Haversine Route Estimator |
-| **Testing** | Pytest, FastAPI `TestClient`, Vite production bundle check |
+| Frontend | React 19, Vite 6, React Router, Axios, Recharts, Lucide React, CSS/Tailwind-compatible styling |
+| Backend | Python, FastAPI, Uvicorn, Pydantic, SQLAlchemy, SQLite |
+| Image analysis | Pillow heuristic analyzer; OpenCV and YOLO/Ultralytics are optional and not active in the current environment |
+| Geospatial analysis | GeoJSON plus an in-repository ray-casting fallback; Shapely is optional and not active in the current environment |
+| Testing | Pytest, FastAPI TestClient, Vite production build, Python compilation and `git diff --check` |
 
-## Implemented Modules
+## Actual architecture
 
-- [x] **Command Overview & Amaravati GIS Map** — Executive telemetry KPIs, interactive multi-layer geospatial map (zones, geofences, flight paths, UAVs, AI defect pins, construction diamonds), severity breakdown, and live safety feed.
-- [x] **Fleet & Autonomous Mission Planner** — UAV registry, corridor presets, live GIS pre-flight validation (`BLOCKED_NO_FLY` enforcement, wind & battery checks), and mission launch/completion controls.
-- [x] **AI Inspection Lab** — Upload aerial imagery or run one-click analysis on built-in Amaravati captures with side-by-side raw vs. bounding-box annotated output and triage workflow (`OPEN` → `RESOLVED`).
-- [x] **Construction Progress Tracker** — Planned vs. drone-verified completion bars across 6 Amaravati projects with variance tracking and aerial survey updates.
-- [x] **Safety & Geofence Compliance** — Airspace geofence rules (`GF-NFZ-01`, `GF-ALT-02`, `GF-PWR-03`, `GF-RIV-04`), incident logging, and resolution workflow.
+The frontend is a Vite single-page application. It calls the newer operational routes under `/api` and the feature routes under `/api/v1`. FastAPI creates/initialises the SQLite schema at startup, serves uploaded and generated media under `/media`, and exposes OpenAPI documentation at `/docs`. The project currently has a dual persistence path: SQLAlchemy tables for the Day 2 operational entities and a small SQLite helper schema for the later inspection, construction, boundary, validation and delivery records. See [architecture.md](docs/architecture.md) and [workflows.md](docs/workflows.md).
 
-## Demonstration Screenshots
+## Repository structure
 
-### Command Overview & Amaravati GIS Map
-![Command Overview](docs/screenshots/01_command_overview.png)
+```text
+aeronagar-drone-operations-platform/
+├── backend/
+│   ├── app/main.py              # FastAPI app and startup initialisation
+│   ├── app/routers/             # API route modules
+│   ├── app/services/            # Image, GIS and comparison services
+│   ├── app/models.py            # SQLAlchemy operational models
+│   ├── app/database.py          # SQLite schema/session helpers
+│   ├── requirements.txt
+│   └── tests/
+├── frontend/
+│   ├── src/App.jsx              # routes and bootstrap data loading
+│   ├── src/api/client.js        # API clients
+│   ├── src/pages/               # dashboard and feature pages
+│   └── src/components/          # shell, maps and workflow components
+├── docs/
+│   ├── architecture.md
+│   ├── workflows.md
+│   ├── api-reference.md
+│   ├── demo-script.md
+│   └── screenshots/
+├── sample-data/                 # demo GeoJSON and image fixtures
+├── .env.example                 # backend and frontend reference variables
+└── README.md
+```
 
-### Fleet Inventory & GIS Pre-Flight Mission Planner
-![Fleet and Missions](docs/screenshots/02_fleet_and_missions.png)
+## Installation and local setup
 
-### AI Aerial Inspection Lab (Side-by-Side Annotated Bounding Boxes)
-![AI Inspection Lab](docs/screenshots/03_ai_inspection_lab.png)
+Requirements: Python 3.10+ (the verified environment is Python 3.15), Node.js/npm, and a Windows PowerShell or equivalent shell. Backend requirements are listed in [requirements.txt](backend/requirements.txt); frontend dependencies are declared in [package.json](frontend/package.json).
 
-### Amaravati Infrastructure Construction Progress Tracker
-![Construction Progress](docs/screenshots/04_construction_progress.png)
-
-### Airspace Geofences & Safety Compliance Log
-![Safety and Geofences](docs/screenshots/05_safety_and_geofences.png)
-
----
-
-## Quick Start
-
-### 1. Backend (FastAPI + SQLite)
+### Backend
 
 ```powershell
 cd backend
 python -m venv .venv
-.\.venv\Scripts\activate
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-copy .env.example .env
 uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-- API Docs: `http://127.0.0.1:8000/docs`
-- Health Check: `http://127.0.0.1:8000/health`
-- Run Tests: `.\.venv\Scripts\python.exe -m pytest -v`
+The backend defaults to SQLite and creates its local database/media directories on startup. Use `http://127.0.0.1:8000/docs` for interactive OpenAPI documentation and `http://127.0.0.1:8000/api/health` for liveness.
 
-### 2. Frontend (React + Vite)
+### Frontend
+
+In a second shell:
 
 ```powershell
 cd frontend
 npm install
-copy .env.example .env
-npm run dev
+Copy-Item .env.example .env
+npm run dev -- --host 127.0.0.1
 ```
 
-- Web Dashboard: `http://127.0.0.1:5173`
+Open `http://127.0.0.1:5173`. Vite proxies `/api`, `/media` and `/health` to the backend during development.
+
+## Environment configuration
+
+The root [.env.example](.env.example) documents backend variables such as `DATABASE_URL`, `UPLOAD_DIR`, CORS origins and the frontend API base URL. The frontend template is [frontend/.env.example](frontend/.env.example). The backend reads variables from the process environment; it does not load `.env` files automatically, so set backend variables in the shell, IDE or process manager when overriding defaults. Vite loads `frontend/.env` automatically.
+
+No demo credentials are required or included. This project has no authentication flow.
+
+## Testing and quality checks
+
+From `backend` with the virtual environment active:
+
+```powershell
+python -m pytest -q
+python -m compileall app tests
+```
+
+From `frontend`:
+
+```powershell
+npm run build
+```
+
+From the repository root:
+
+```powershell
+git diff --check
+```
+
+The complete endpoint inventory and request/response examples are in [api-reference.md](docs/api-reference.md). The five-to-seven-minute walkthrough is in [demo-script.md](docs/demo-script.md). The final presentation source is [AeroNagar_Final_Presentation.md](docs/AeroNagar_Final_Presentation.md).
+
+## Limitations and responsible interpretation
+
+- No physical drone, live telemetry, live GPS feed or medicine transport is connected.
+- Delivery movement and telemetry are simulated.
+- Current image analysis is a Pillow heuristic fallback, not YOLO/Ultralytics inference. Its labels are visual heuristics, not proof of damage, construction progress or an offence.
+- Pixel/image difference is an image-change metric, not a construction-completion percentage.
+- Demo zones and sample GeoJSON are not official DGCA, DigitalSky or other regulatory restrictions.
+- Boundary results are preliminary overlap concerns and require human/GIS/legal verification; they do not establish illegal encroachment.
+- The safety validator is a software demonstration and a PASS does not guarantee a real flight is safe or authorised.
+- The current test environment does not have OpenCV, Shapely, NumPy, YOLO or Ultralytics enabled.
 
 ## Documentation
 
-- [System Architecture](docs/architecture.md)
-- [REST API Reference](docs/api-reference.md)
-- [Setup & Deployment Guide](docs/setup-guide.md)
-- [Git Branching & Workflow](docs/git-workflow.md)
-
-## Repository Structure
-
-```text
-aeronagar-drone-operations-platform/
-├── backend/          # FastAPI routers, SQLite database, AI & GIS services, pytest suite
-├── frontend/         # React + Vite SPA, interactive Amaravati GIS map & dashboards
-├── docs/             # Architecture, API reference, setup guide, demo screenshots
-├── sample-data/      # Amaravati GeoJSON zones, geofences, fleet, sites & sample imagery
-├── .env.example      # Environment variable template
-└── .gitignore        # Ignore rules for Python, React, SQLite, uploads, .env
-```
-
-## Git Branching Workflow
-
-- `main`: Production-ready stable branch (merges exclusively from `develop`).
-- `develop`: Verified integration branch.
-- `feature/backend`: FastAPI core, SQLite schema, CRUD routers, Amaravati seed dataset.
-- `feature/ai-gis`: Aerial imagery defect detection & GeoJSON geofence corridor validator.
-- `feature/frontend`: React + Vite UI, interactive Amaravati GIS map & inspection workflows.
+- [Architecture](docs/architecture.md)
+- [Workflow diagrams](docs/workflows.md)
+- [API reference](docs/api-reference.md)
+- [Demo script](docs/demo-script.md)
+- [Setup guide](docs/setup-guide.md)
+- [Git workflow](docs/git-workflow.md)
+- [Project workflow](docs/project-workflow.md)

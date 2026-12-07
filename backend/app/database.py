@@ -99,6 +99,69 @@ CREATE TABLE IF NOT EXISTS safety_alerts (
     resolved INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS construction_comparisons (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    comparison_code TEXT NOT NULL UNIQUE,
+    site_code TEXT NOT NULL,
+    before_date TEXT NOT NULL,
+    after_date TEXT NOT NULL,
+    before_image_filename TEXT NOT NULL,
+    after_image_filename TEXT NOT NULL,
+    diff_image_filename TEXT NOT NULL,
+    analysis_engine TEXT NOT NULL,
+    metrics_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS boundary_analyses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    analysis_code TEXT NOT NULL UNIQUE,
+    boundary_id TEXT,
+    asset_name TEXT NOT NULL,
+    authorized_polygon_json TEXT NOT NULL,
+    observed_polygon_json TEXT NOT NULL,
+    result_json TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'PRELIMINARY_REVIEW',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS flight_validations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    validation_code TEXT NOT NULL UNIQUE,
+    mission_id INTEGER,
+    mission_code TEXT NOT NULL,
+    drone_id INTEGER,
+    result TEXT NOT NULL,
+    classification TEXT NOT NULL DEFAULT 'UNKNOWN',
+    checks_json TEXT NOT NULL DEFAULT '[]',
+    route_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS medicine_deliveries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    delivery_code TEXT NOT NULL UNIQUE,
+    medicine_name TEXT NOT NULL,
+    package_description TEXT NOT NULL,
+    pickup_location TEXT NOT NULL,
+    destination_location TEXT NOT NULL,
+    recipient_details TEXT NOT NULL,
+    priority TEXT NOT NULL DEFAULT 'MEDIUM',
+    requested_delivery_time TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'SCHEDULED',
+    mission_id INTEGER,
+    drone_id INTEGER,
+    operator_name TEXT NOT NULL DEFAULT '',
+    route_json TEXT NOT NULL DEFAULT '[]',
+    progress_pct INTEGER NOT NULL DEFAULT 0,
+    battery_pct INTEGER,
+    telemetry_json TEXT NOT NULL DEFAULT '{}',
+    safety_validation_code TEXT,
+    failure_reason TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 """
 
 
@@ -129,3 +192,6 @@ def init_db(db_path: Path | None = None) -> None:
     """Create all AeroNagar tables if they do not yet exist."""
     with db_session(db_path) as conn:
         conn.executescript(SCHEMA_SQL)
+        validation_columns = {row[1] for row in conn.execute("PRAGMA table_info(flight_validations)").fetchall()}
+        if "classification" not in validation_columns:
+            conn.execute("ALTER TABLE flight_validations ADD COLUMN classification TEXT NOT NULL DEFAULT 'UNKNOWN'")
