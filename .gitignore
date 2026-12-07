@@ -53,6 +53,11 @@ backend/data/*.db
 # Uploaded media & generated runtime artifacts (keep folder markers)
 backend/uploads/*
 !backend/uploads/.gitkeep
+backend/models/*
+!backend/models/.gitkeep
+backend/yolo26-results/*
+!backend/yolo26-results/.gitkeep
+backend/.venv-yolo/
 backend/generated/*
 !backend/generated/.gitkeep
 

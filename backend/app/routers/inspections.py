@@ -6,12 +6,14 @@ import shutil
 import uuid
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from PIL import Image, UnidentifiedImageError
 
 from .. import config as app_config
 from ..config import SAMPLE_DATA_DIR, ensure_directories
+from ..config import MAX_IMAGE_UPLOAD_BYTES
 from ..database import db_session
 from ..schemas import InspectionStatusUpdate
-from ..services.ai_inspector import analyze_aerial_image, ensure_sample_aerial_images
+from ..services.ai_inspector import analyze_aerial_image, ensure_sample_aerial_images, get_damage_engine_status, get_yolo_engine_status
 
 
 router = APIRouter(prefix="/inspections", tags=["AI Inspections"])
@@ -31,7 +33,34 @@ def _serialize_inspection(row) -> dict:
         item["annotated_url"] = f"/media/annotated/{item['annotated_filename']}"
     else:
         item["annotated_url"] = None
+    metrics = item["metrics"]
+    item["inspection_id"] = item["inspection_code"]
+    item["model_family"] = metrics.get("model_family", metrics.get("inference_engine"))
+    item["model_variant"] = metrics.get("model_variant")
+    item["weight_identifier"] = metrics.get("weight_identifier", metrics.get("model"))
+    item["detection_engine"] = metrics.get("detection_engine", metrics.get("inference_engine"))
+    item["engine_status"] = metrics.get("engine_status")
+    item["device"] = metrics.get("device")
+    item["image_dimensions"] = metrics.get("image_dimensions")
+    item["processing_time_ms"] = metrics.get("processing_time_ms")
+    item["total_detection_count"] = metrics.get("total_detection_count", len(item["detections"]))
+    item["per_class_detection_counts"] = metrics.get("per_class_detection_counts", {})
+    item["inspection_mode"] = metrics.get("inspection_mode", "GENERAL_OBJECT_DETECTION")
+    item["result_state"] = metrics.get("result_state", item.get("defect_type"))
+    item["human_review_status"] = item.get("status")
+    item["damage_model_status"] = metrics.get("damage_model_status")
+    item["supported_classes"] = metrics.get("supported_classes", [])
     return item
+
+
+@router.get("/engine-status")
+def inspection_engine_status() -> dict:
+    general = get_yolo_engine_status()
+    return {
+        **general,
+        "general_object_detection": general,
+        "damage_inspection": get_damage_engine_status(),
+    }
 
 
 @router.get("")
@@ -166,12 +195,22 @@ async def analyze_uploaded_aerial_image(
         )
 
     ensure_directories()
+    content = await file.read()
+    if len(content) > MAX_IMAGE_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail=f"Image exceeds the {MAX_IMAGE_UPLOAD_BYTES // (1024 * 1024)} MB upload limit.")
+    if not content:
+        raise HTTPException(status_code=400, detail="Uploaded image is empty.")
+
     temp_name = f"tmp_{uuid.uuid4().hex[:10]}{ext}"
     temp_path = app_config.UPLOAD_DIR / temp_name
-    content = await file.read()
     temp_path.write_bytes(content)
 
     try:
+        try:
+            with Image.open(temp_path) as image:
+                image.verify()
+        except (UnidentifiedImageError, OSError, ModuleNotFoundError) as exc:
+            raise HTTPException(status_code=400, detail="Uploaded file is not a valid readable image.") from exc
         result = _save_and_analyze(
             source_path=temp_path,
             original_filename=file.filename or temp_name,
@@ -195,6 +234,7 @@ def analyze_sample_image(
     asset_name: str | None = None,
     latitude: float = 16.5131,
     longitude: float = 80.5165,
+    inspection_mode: str = "AUTO",
 ) -> dict:
     """Run AI inspection directly on a built-in Amaravati sample aerial capture."""
     sample_dir = SAMPLE_DATA_DIR / "sample_images"
@@ -211,7 +251,7 @@ def analyze_sample_image(
         mission_code="MSN-2026-101",
         latitude=latitude,
         longitude=longitude,
-        inspection_mode="AUTO",
+        inspection_mode=inspection_mode,
     )
 
 

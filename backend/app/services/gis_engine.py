@@ -189,3 +189,78 @@ def validate_corridor(
         "violations": violations,
         "warnings": warnings,
     }
+
+
+def validate_airspace_route(waypoints: list[dict], altitude_m: float = 75.0) -> dict:
+    """Validate a route against demo airspace polygons without claiming regulatory approval."""
+    try:
+        geojson = load_geojson("safety_geofences.geojson")
+        geofences = geojson.get("features", [])
+        if not isinstance(geofences, list):
+            raise TypeError("GeoJSON features must be a list.")
+    except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        reason = f"Demo airspace GeoJSON could not be loaded: {exc}"
+        return {
+            "result": "FAIL",
+            "restricted_intersections": [],
+            "caution_intersections": [],
+            "geometry_errors": [{"geofence_id": "GEOJSON-ERROR", "reason": reason}],
+            "reasons": [reason],
+            "demo_data": True,
+            "disclaimer": "Demonstration GeoJSON only; this is not official DGCA/DigitalSky airspace authorization.",
+        }
+    restricted: list[dict] = []
+    no_fly: list[dict] = []
+    caution: list[dict] = []
+    geometry_errors: list[dict] = []
+    sampled = _sample_corridor_points(waypoints) if len(waypoints) >= 2 else waypoints
+    seen: set[str] = set()
+    for feature in geofences:
+        if not isinstance(feature, dict):
+            geometry_errors.append({"geofence_id": "UNKNOWN", "reason": "GeoJSON feature is invalid."})
+            continue
+        properties = feature.get("properties", {})
+        geometry = feature.get("geometry", {})
+        if not isinstance(properties, dict):
+            properties = {}
+        if not isinstance(geometry, dict):
+            geometry = {}
+        ring = geometry.get("coordinates", [[]])[0] if geometry.get("type") == "Polygon" else []
+        fence_id = properties.get("geofence_id", "UNKNOWN")
+        if len(ring) < 4:
+            geometry_errors.append({"geofence_id": fence_id, "reason": "Polygon geometry is missing or invalid."})
+            continue
+        try:
+            intersects = any(point_in_polygon(point["lat"], point["lng"], ring) for point in sampled)
+        except (TypeError, IndexError, ZeroDivisionError):
+            geometry_errors.append({"geofence_id": fence_id, "reason": "Polygon coordinates could not be evaluated."})
+            continue
+        if not intersects or fence_id in seen:
+            continue
+        seen.add(fence_id)
+        item = {
+            "geofence_id": fence_id,
+            "name": properties.get("name", "Unnamed demo zone"),
+            "category": properties.get("restriction_level", "UNKNOWN"),
+            "description": properties.get("reason", "No description available."),
+            "max_altitude_m": properties.get("max_altitude_m"),
+        }
+        if properties.get("restriction_level") == "NO_FLY":
+            no_fly.append(item)
+        elif properties.get("restriction_level") == "RESTRICTED" or (properties.get("max_altitude_m") is not None and altitude_m > properties["max_altitude_m"]):
+            restricted.append(item)
+        else:
+            caution.append(item)
+    result = "FAIL" if no_fly or restricted or geometry_errors else "WARNING" if caution else "PASS"
+    classification = "NO-FLY" if no_fly else "RESTRICTED" if restricted or geometry_errors else "CAUTION" if caution else "PASS"
+    return {
+        "result": result,
+        "classification": classification,
+        "no_fly_intersections": no_fly,
+        "restricted_intersections": restricted,
+        "caution_intersections": caution,
+        "geometry_errors": geometry_errors,
+        "reasons": [item["description"] for item in restricted + caution] + [item["reason"] for item in geometry_errors],
+        "demo_data": True,
+        "disclaimer": "Demonstration GeoJSON only; this is not official DGCA/DigitalSky airspace authorization.",
+    }
