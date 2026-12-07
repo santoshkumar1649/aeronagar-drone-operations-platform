@@ -1,8 +1,9 @@
 import axios from "axios";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api/v1";
+const API_ORIGIN = API_BASE.replace(/\/api\/v1\/?$/, "");
 const http = axios.create({ baseURL: API_BASE });
-const day2Http = axios.create({ baseURL: import.meta.env.VITE_API_BASE_URL || "/api" });
+const day2Http = axios.create({ baseURL: `${API_ORIGIN}/api` });
 
 async function request(path, options = {}) {
   try {

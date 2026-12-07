@@ -59,6 +59,24 @@ npm run build
 
 This guide intentionally does not include repository creation, push or collaborator commands. Those are environment-specific and are outside the local application setup.
 
+## Vercel and Render deployment
+
+For Vercel, set the project **Root Directory** to `frontend`, use `npm run build` as the build command, and `dist` as the output directory. The rewrite in [frontend/vercel.json](../frontend/vercel.json) lets React Router URLs resolve to the SPA instead of returning 404.
+
+Set this Vercel environment variable for Production (and Preview if needed):
+
+```text
+VITE_API_BASE_URL=https://aeronagar-drone-operations-platform.onrender.com/api/v1
+```
+
+Set this Render backend environment variable to allow browser requests from the deployed frontend:
+
+```text
+CORS_ORIGINS=https://aeronagar-drone-operations-platform-1ut5ynix2.vercel.app
+```
+
+The frontend and backend do not use authentication credentials; these are public URL/CORS settings, not secrets. Redeploy after changing environment variables. Render's local SQLite database is ephemeral unless a persistent disk is configured.
+
 ## YOLO26 CPU inspection environment
 
 The verified YOLO environment is separate from the existing backend environment and uses Python 3.13 on Windows:
